@@ -2505,6 +2505,350 @@ report('GL timer queries: a frame\'s GPU time, read once it is ready', () => {
 // candidates; the timer's getter is the EXT-suffixed one. It also lacks
 // something outright: timestamps came with ARB_timer_query, so there
 // queryCounter must throw rather than call through a null pointer.
+// GLSL 3 for whichever context anyContext made: 4.10 core on macOS (what a
+// WebGL 2 page's shaders are rewritten to there), 3.00 es on a Linux render
+// node with an ES 3.0 context.
+const glsl3 = c => (c.apple
+    ? '#version 410 core\n'
+    : '#version 300 es\nprecision highp float;\nprecision highp int;\n');
+
+// The shape a WebGL 2 terminal draws its cells in: one quad per instance,
+// with integer per-instance fields packed six to a 24-byte record and read
+// through vertexAttribIPointer. Each instance's colour comes from a uint
+// selector the shader matches exactly — 0xDEADBEEF among them, which no
+// float path carries intact — so a right colour proves the attribute reached
+// the shader as an integer, and an unset one (which reads as 0) shows as
+// magenta.
+report('GL integer attributes: vertexAttribIPointer selects a colour per instance', () => {
+    const c = anyContext();
+    try {
+        const { gl, features } = c;
+        const glOk = glOkFor(gl);
+        if (!features.integerAttributes) {
+            assert.throws(() => gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 24, 0),
+                /not available/);
+            return `no integer attributes on ${c.flavor}`;
+        }
+        const S = 16;
+        const target = colorTarget(gl, S);
+        gl.viewport(0, 0, S, S);
+        const program = buildProgram(gl, glsl3(c) + `
+in vec2 corner;
+in uint aQuad;
+in uint aSel;
+flat out vec3 vColor;
+void main() {
+    vec2 cell = vec2(float(aQuad & 1u), float(aQuad >> 1u));
+    if (aSel == 0xDEADBEEFu)    vColor = vec3(0.0, 0.0, 1.0);
+    else if (aSel == 1000003u)  vColor = vec3(1.0, 0.0, 0.0);
+    else if (aSel == 7u)        vColor = vec3(0.0, 1.0, 0.0);
+    else if (aSel == 42u)       vColor = vec3(1.0, 1.0, 1.0);
+    else                        vColor = vec3(1.0, 0.0, 1.0);
+    gl_Position = vec4(corner + cell - 1.0, 0.0, 1.0);
+}`, glsl3(c) + `
+flat in vec3 vColor;
+out vec4 fragColor;
+void main() { fragColor = vec4(vColor, 1.0); }`);
+        gl.useProgram(program);
+
+        const corners = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+        const cornerLoc = gl.getAttribLocation(program, 'corner');
+        gl.enableVertexAttribArray(cornerLoc);
+        gl.vertexAttribPointer(cornerLoc, 2, gl.FLOAT, false, 0, 0);
+        gl.vertexAttribDivisor(cornerLoc, 0);
+
+        // [quad, pad, selector, pad, pad, pad] per instance, in an order that
+        // is not the quadrants' own
+        const records = new Uint32Array([
+            3, 0xffffffff, 42, 9, 9, 9,
+            0, 0xffffffff, 0xDEADBEEF, 9, 9, 9,
+            2, 0xffffffff, 7, 9, 9, 9,
+            1, 0xffffffff, 1000003, 9, 9, 9
+        ]);
+        const instances = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+        gl.bufferData(gl.ARRAY_BUFFER, records, gl.STATIC_DRAW);
+        for (const [name, offset] of [['aQuad', 0], ['aSel', 8]]) {
+            const loc = gl.getAttribLocation(program, name);
+            assert.ok(loc >= 0, `${name} is an active attribute`);
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribIPointer(loc, 1, gl.UNSIGNED_INT, 24, offset);
+            gl.vertexAttribDivisor(loc, 1);
+            assert.strictEqual(gl.getVertexAttrib(loc, gl.VERTEX_ATTRIB_ARRAY_INTEGER), true,
+                `${name} is recorded as an integer attribute`);
+            assert.strictEqual(gl.getVertexAttribOffset(loc, gl.VERTEX_ATTRIB_ARRAY_POINTER),
+                offset, `${name} reads from byte ${offset} of each record`);
+        }
+        glOk('integer attribute setup');
+
+        gl.clearColor(0.5, 0.5, 0.5, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 4);
+        glOk('the instanced draw');
+        const at = readRgb(gl, S);
+        const got = [at(4, 4), at(12, 4), at(4, 12), at(12, 12)].map(colorName);
+        assert.deepStrictEqual(got, ['blue', 'red', 'green', 'white'],
+            'each quadrant has the colour its uint selects');
+
+        gl.deleteBuffer(corners);
+        gl.deleteBuffer(instances);
+        gl.deleteProgram(program);
+        target.destroy();
+        return `${c.flavor}: 4 instances, 2 uint attributes at stride 24`;
+    } finally {
+        c.destroy();
+    }
+});
+
+// Every WebGL 2 entry point this addon took on to run such pages, each called
+// once in the plainest way that is valid, and GL left without an error after
+// each. Optional ones the context lacks must say so; the two hints never
+// throw.
+report('GL WebGL 2 entry points: each exists and a plain call is clean', () => {
+    const names = [
+        'vertexAttribIPointer', 'vertexAttribI4i', 'vertexAttribI4iv',
+        'vertexAttribI4ui', 'vertexAttribI4uiv',
+        'vertexAttrib1fv', 'vertexAttrib2fv', 'vertexAttrib3fv', 'vertexAttrib4fv',
+        'clearBufferfv', 'clearBufferiv', 'clearBufferuiv', 'clearBufferfi',
+        'uniformMatrix2x3fv', 'uniformMatrix2x4fv', 'uniformMatrix3x2fv',
+        'uniformMatrix3x4fv', 'uniformMatrix4x2fv', 'uniformMatrix4x3fv',
+        'getUniformBlockIndex', 'uniformBlockBinding', 'bindBufferBase', 'bindBufferRange',
+        'createSampler', 'deleteSampler', 'isSampler', 'bindSampler',
+        'samplerParameteri', 'samplerParameterf',
+        'copyBufferSubData', 'copyTexImage2D', 'copyTexSubImage2D',
+        'invalidateFramebuffer', 'invalidateSubFramebuffer', 'drawRangeElements',
+        'createTransformFeedback', 'deleteTransformFeedback', 'isTransformFeedback',
+        'bindTransformFeedback', 'transformFeedbackVaryings',
+        'beginTransformFeedback', 'endTransformFeedback',
+        'pauseTransformFeedback', 'resumeTransformFeedback'
+    ];
+    for (const n of names)
+        assert.strictEqual(typeof dri.gl[n], 'function', `gl.${n} exists`);
+
+    const c = anyContext();
+    try {
+        const { gl, features: f } = c;
+        const glOk = glOkFor(gl);
+        const notes = [];
+        const S = 16;
+        gl.getError();
+
+        // the context's own draw target: the IOSurface on macOS (a CGL
+        // context has no framebuffer 0 until a window is attached), the GBM
+        // surface's framebuffer 0 on Linux
+        const own = c.apple ? c.apple.createTarget(S, S) : null;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, own ? own.fbo : 0);
+        gl.viewport(0, 0, S, S);
+
+        // core in ES 2.0: always there
+        gl.vertexAttrib1fv(0, [0.5]);
+        gl.vertexAttrib2fv(0, new Float32Array([0.5, 0.25]));
+        gl.vertexAttrib3fv(0, [1, 2, 3]);
+        gl.vertexAttrib4fv(0, new Float32Array([1, 2, 3, 4]));
+        assert.deepStrictEqual(gl.getVertexAttrib(0, gl.CURRENT_VERTEX_ATTRIB), [1, 2, 3, 4],
+            'vertexAttrib4fv set the constant');
+        glOk('vertexAttrib*fv');
+        assert.throws(() => gl.vertexAttrib4fv(0, [1, 2]), /at least 4/);
+        gl.clearColor(0, 1, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, S, S, 0);
+        gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 2, 2, 0, 0, 4, 4);
+        glOk('copyTexImage2D / copyTexSubImage2D');
+        gl.deleteTexture(tex);
+        gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+        gl.invalidateSubFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0], 0, 0, 4, 4);
+        glOk(`invalidate*Framebuffer (${f.invalidateFramebuffer ? 'to the driver' : 'a no-op here'})`);
+
+        if (f.clearBuffer) {
+            gl.clearBufferfv(gl.COLOR, 0, [1, 0, 0, 1]);
+            glOk('clearBufferfv on the context\'s own framebuffer');
+            assert.strictEqual(colorName(readRgb(gl, S)(3, 3)), 'red', 'clearBufferfv cleared it');
+            gl.clearBufferfv(gl.COLOR, 0, new Float32Array([9, 9, 9, 0, 0, 1, 1]), 3);
+            assert.strictEqual(colorName(readRgb(gl, S)(3, 3)), 'blue', 'srcOffset is honoured');
+            assert.throws(() => gl.clearBufferfv(gl.COLOR, 0, [1, 0]), /4 values/);
+            const ds = colorTarget(gl, S, true);
+            gl.clearBufferfv(gl.DEPTH, 0, [1]);
+            gl.clearBufferiv(gl.STENCIL, 0, new Int32Array([3]));
+            gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+            glOk('clearBufferfv(DEPTH) / clearBufferiv(STENCIL) / clearBufferfi');
+            ds.destroy();
+            // an unsigned-integer colour attachment, the one clearBufferuiv is for
+            const rb = gl.createRenderbuffer();
+            gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+            gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8UI, S, S);
+            const ui = gl.createFramebuffer();
+            gl.bindFramebuffer(gl.FRAMEBUFFER, ui);
+            gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+            gl.clearBufferuiv(gl.COLOR, 0, new Uint32Array([1, 2, 3, 4]));
+            glOk('clearBufferuiv on an RGBA8UI attachment');
+            gl.deleteFramebuffer(ui);
+            gl.deleteRenderbuffer(rb);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, own ? own.fbo : 0);
+            notes.push('clears');
+        } else {
+            assert.throws(() => gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]), /not available/);
+        }
+
+        if (f.integerAttributes) {
+            gl.vertexAttribI4i(1, -1, 2, -3, 4);
+            gl.vertexAttribI4iv(1, new Int32Array([-1, 2, -3, 4]));
+            gl.vertexAttribI4ui(1, 1, 2, 3, 0xffffffff);
+            gl.vertexAttribI4uiv(1, [1, 2, 3, 4]);
+            const b = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, new Uint32Array(12), gl.STATIC_DRAW);
+            gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 24, 4);
+            glOk('vertexAttribI*');
+            gl.deleteBuffer(b);
+            notes.push('integer attributes');
+        } else {
+            assert.throws(() => gl.vertexAttribI4i(1, 0, 0, 0, 0), /not available/);
+        }
+
+        if (f.nonSquareMatrices && f.uniformBuffer && f.integerAttributes) {
+            // one program for the matrices, the uniform block and a ranged draw
+            const p = buildProgram(gl, glsl3(c) + `
+uniform mat2x3 m23; uniform mat2x4 m24; uniform mat3x2 m32;
+uniform mat3x4 m34; uniform mat4x2 m42; uniform mat4x3 m43;
+uniform Globals { vec4 tint; };
+in vec2 position;
+void main() {
+    float k = m23[1][2] + m24[1][3] + m32[2][1] + m34[2][3] + m42[3][1] + m43[3][2];
+    gl_Position = vec4(position * (k + tint.x), 0.0, 1.0);
+}`, glsl3(c) + 'uniform Globals { vec4 tint; };\nout vec4 o;\nvoid main() { o = tint; }');
+            gl.useProgram(p);
+            const set = [['uniformMatrix2x3fv', 'm23', 6], ['uniformMatrix2x4fv', 'm24', 8],
+                ['uniformMatrix3x2fv', 'm32', 6], ['uniformMatrix3x4fv', 'm34', 12],
+                ['uniformMatrix4x2fv', 'm42', 8], ['uniformMatrix4x3fv', 'm43', 12]];
+            for (const [fn, name, n] of set) {
+                const loc = gl.getUniformLocation(p, name);
+                assert.ok(loc >= 0, `${name} is active`);
+                const v = Float32Array.from({ length: n }, (_, i) => i + 1);
+                gl[fn](loc, false, v);
+                glOk(fn);
+                assert.deepStrictEqual(Array.from(gl.getUniform(p, loc)), Array.from(v),
+                    `${fn} wrote all ${n} floats`);
+            }
+            const block = gl.getUniformBlockIndex(p, 'Globals');
+            assert.notStrictEqual(block, gl.INVALID_INDEX, 'the Globals block is found');
+            assert.strictEqual(gl.getUniformBlockIndex(p, 'Nope'), gl.INVALID_INDEX);
+            gl.uniformBlockBinding(p, block, 1);
+            const ubo = gl.createBuffer();
+            gl.bindBuffer(gl.UNIFORM_BUFFER, ubo);
+            gl.bufferData(gl.UNIFORM_BUFFER, new Float32Array(64), gl.DYNAMIC_DRAW);
+            gl.bindBufferBase(gl.UNIFORM_BUFFER, 1, ubo);
+            gl.bindBufferRange(gl.UNIFORM_BUFFER, 2, ubo, 0, 16);
+            glOk('uniform block binding');
+
+            const pos = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(p, 'position');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+            const idx = gl.createBuffer();
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2]), gl.STATIC_DRAW);
+            gl.drawRangeElements(gl.TRIANGLES, 0, 2, 3, gl.UNSIGNED_SHORT, 0);
+            glOk(`drawRangeElements (${f.drawRangeElements ? 'native' : 'as drawElements'})`);
+            gl.disableVertexAttribArray(loc);
+            for (const b of [ubo, pos, idx])
+                gl.deleteBuffer(b);
+            gl.deleteProgram(p);
+            notes.push('matrices, uniform blocks, ranged draw');
+        }
+
+        if (f.samplerObjects) {
+            const s = gl.createSampler();
+            gl.bindSampler(0, s);
+            assert.ok(gl.isSampler(s), 'a bound sampler is a sampler');
+            gl.samplerParameteri(s, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.samplerParameterf(s, gl.TEXTURE_MIN_LOD, 0.5);
+            gl.bindSampler(0, 0);
+            gl.deleteSampler(s);
+            assert.ok(!gl.isSampler(s), 'a deleted sampler is not');
+            glOk('sampler objects');
+            notes.push('samplers');
+        } else {
+            assert.throws(() => gl.createSampler(), /not available/);
+        }
+
+        if (f.copyBuffer) {
+            const a = gl.createBuffer(), b = gl.createBuffer();
+            gl.bindBuffer(gl.COPY_READ_BUFFER, a);
+            gl.bufferData(gl.COPY_READ_BUFFER, new Uint8Array(64), gl.STATIC_DRAW);
+            gl.bindBuffer(gl.COPY_WRITE_BUFFER, b);
+            gl.bufferData(gl.COPY_WRITE_BUFFER, new Uint8Array(64), gl.STATIC_DRAW);
+            gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 16, 0, 32);
+            glOk('copyBufferSubData');
+            gl.deleteBuffer(a);
+            gl.deleteBuffer(b);
+            notes.push('buffer copies');
+        }
+
+        if (f.transformFeedback) {
+            // capture four points' worth of one float, with rasterization
+            // off, and count what was written with a query
+            const p = gl.createProgram();
+            const sh = (type, src) => {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                assert.ok(gl.getShaderParameter(s, gl.COMPILE_STATUS), gl.getShaderInfoLog(s));
+                gl.attachShader(p, s);
+            };
+            sh(gl.VERTEX_SHADER, glsl3(c) +
+                'out float vOut;\nvoid main() { vOut = float(gl_VertexID); gl_Position = vec4(0.0); }');
+            sh(gl.FRAGMENT_SHADER, glsl3(c) + 'out vec4 o;\nvoid main() { o = vec4(1.0); }');
+            gl.transformFeedbackVaryings(p, ['vOut'], gl.INTERLEAVED_ATTRIBS);
+            gl.linkProgram(p);
+            assert.ok(gl.getProgramParameter(p, gl.LINK_STATUS), gl.getProgramInfoLog(p));
+            gl.useProgram(p);
+            const out = gl.createBuffer();
+            gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, out);
+            gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, new Float32Array(4), gl.DYNAMIC_DRAW);
+            const tf = gl.createTransformFeedback();
+            gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
+            assert.ok(gl.isTransformFeedback(tf), 'a bound transform feedback is one');
+            gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out);
+            const q = gl.createQuery();
+            gl.enable(gl.RASTERIZER_DISCARD);
+            gl.beginQuery(gl.TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN, q);
+            gl.beginTransformFeedback(gl.POINTS);
+            gl.drawArrays(gl.POINTS, 0, 2);
+            gl.pauseTransformFeedback();
+            gl.resumeTransformFeedback();
+            gl.drawArrays(gl.POINTS, 2, 2);
+            gl.endTransformFeedback();
+            gl.endQuery(gl.TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN);
+            gl.disable(gl.RASTERIZER_DISCARD);
+            glOk('transform feedback');
+            assert.strictEqual(gl.getQueryParameter(q, gl.QUERY_RESULT), 4,
+                'four points were captured');
+            gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, 0);
+            gl.deleteTransformFeedback(tf);
+            gl.deleteQuery(q);
+            gl.deleteBuffer(out);
+            gl.deleteProgram(p);
+            glOk('transform feedback teardown');
+            notes.push('transform feedback');
+        } else {
+            assert.throws(() => gl.createTransformFeedback(), /not available/);
+        }
+
+        if (own)
+            own.destroy();
+        glOk('the end');
+        return `${c.flavor}: ${notes.join(', ') || 'only the core ones'}`;
+    } finally {
+        c.destroy();
+    }
+});
+
 report('GL optional entry points through extensions: the Apple legacy profile', () => {
     if (caps.appledri !== true)
         skip(typeof caps.appledri === 'string' ? caps.appledri : 'appledri unavailable');
