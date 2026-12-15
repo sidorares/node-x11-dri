@@ -84,6 +84,31 @@ if (gpu.glVersion && gpu.glVersion.major >= 3) {
 const features: GlFeatures | null | undefined = gpu.features;
 if (features?.instancedArrays)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 100);
+if (features?.integerAttributes)
+    gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 24, 4);
+if (features?.clearBuffer) {
+    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 1]);
+    gl.clearBufferiv(gl.STENCIL, 0, new Int32Array([0]));
+    gl.clearBufferfi(gl.DEPTH_STENCIL, 0, 1, 0);
+}
+if (features?.uniformBuffer) {
+    const block: number = gl.getUniformBlockIndex(0, 'Globals');
+    if (block !== gl.INVALID_INDEX)
+        gl.uniformBlockBinding(0, block, 0);
+}
+if (features?.samplerObjects) {
+    const sampler: number = gl.createSampler();
+    gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.bindSampler(0, sampler);
+}
+if (features?.transformFeedback) {
+    gl.transformFeedbackVaryings(0, ['vOut'], gl.INTERLEAVED_ATTRIBS);
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, gl.createTransformFeedback());
+}
+gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+gl.drawRangeElements(gl.TRIANGLES, 0, 3, 3, gl.UNSIGNED_SHORT, 0);
+// @ts-expect-error — vertexAttribIPointer has no `normalized` argument
+gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, false, 24, 4);
 
 // ---- swap discriminates on isNew -------------------------------------------
 

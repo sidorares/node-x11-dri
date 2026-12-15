@@ -274,13 +274,13 @@ order, so code and tutorials carry over:
 | area | entry points |
 | --- | --- |
 | programs | `createShader`, `shaderSource`, `compileShader`, `getShaderParameter`, `getShaderInfoLog`, `createProgram`, `attachShader`, `linkProgram`, `getProgramParameter`, `getProgramInfoLog`, `useProgram`, `bindAttribLocation`, deletes |
-| geometry | `createBuffer`, `bindBuffer`, `bufferData`, `bufferSubData`, `vertexAttribPointer`, `enableVertexAttribArray`, `disableVertexAttribArray`, `vertexAttrib1f`–`4f`, `drawArrays`, `drawElements` |
+| geometry | `createBuffer`, `bindBuffer`, `bufferData`, `bufferSubData`, `vertexAttribPointer`, `enableVertexAttribArray`, `disableVertexAttribArray`, `vertexAttrib1f`–`4f`, `vertexAttrib1fv`–`4fv`, `drawArrays`, `drawElements` |
 | uniforms | `getUniformLocation`, `uniform1f`/`2f`/`3f`/`4f`, `uniform1i`/`2i`/`3i`/`4i`, `uniform1fv`–`4fv`, `uniform1iv`, `uniformMatrix2fv`/`3fv`/`4fv` |
-| textures | `createTexture`, `bindTexture`, `activeTexture`, `texImage2D`, `texSubImage2D`, `compressedTexImage2D`, `compressedTexSubImage2D`, `texParameteri`/`f`, `generateMipmap`, `deleteTexture` |
+| textures | `createTexture`, `bindTexture`, `activeTexture`, `texImage2D`, `texSubImage2D`, `compressedTexImage2D`, `compressedTexSubImage2D`, `texParameteri`/`f`, `generateMipmap`, `copyTexImage2D`, `copyTexSubImage2D`, `deleteTexture` |
 | framebuffers | `createFramebuffer`, `bindFramebuffer`, `framebufferTexture2D`, `framebufferRenderbuffer`, `checkFramebufferStatus`, `createRenderbuffer`, `bindRenderbuffer`, `renderbufferStorage`, deletes |
 | per-fragment state | `blendFunc`, `blendFuncSeparate`, `blendEquation`, `blendEquationSeparate`, `blendColor`, `depthFunc`, `depthMask`, `depthRange`, `colorMask`, `scissor`, `polygonOffset`, `stencilFunc`, `stencilOp`, `stencilMask`, `stencilFuncSeparate`, `stencilOpSeparate`, `stencilMaskSeparate`, `clearStencil`, `cullFace`, `frontFace` |
 | introspection | `getActiveUniform`, `getActiveAttrib`, `getUniform`, `getAttachedShaders`, `getShaderSource`, `getShaderPrecisionFormat`, `getVertexAttrib`, `getVertexAttribOffset`, `getBufferParameter`, `getTexParameter`, `getFramebufferAttachmentParameter`, `getRenderbufferParameter`, `getSupportedExtensions`, `validateProgram`, `isBuffer`/`isProgram`/`isShader`/`isTexture`/`isFramebuffer`/`isRenderbuffer`/`isEnabled` |
-| optional (see `features`) | `createVertexArray`, `bindVertexArray`, `deleteVertexArray`, `isVertexArray`; `drawArraysInstanced`, `drawElementsInstanced`, `vertexAttribDivisor`; `drawBuffers`; `texImage3D`, `texSubImage3D`, `copyTexSubImage3D`, `compressedTexImage3D`, `compressedTexSubImage3D`, `framebufferTextureLayer`; `texStorage2D`, `texStorage3D`; `renderbufferStorageMultisample`, `blitFramebuffer`; `readBuffer`; `fenceSync`, `clientWaitSync`, `waitSync`, `getSyncParameter`, `deleteSync`, `isSync`; `createQuery`, `deleteQuery`, `isQuery`, `beginQuery`, `endQuery`, `getQuery`, `getQueryParameter`, `getQueryObjectui64v`; `queryCounter`; `importDmabuf` |
+| optional (see `features`) | `createVertexArray`, `bindVertexArray`, `deleteVertexArray`, `isVertexArray`; `drawArraysInstanced`, `drawElementsInstanced`, `vertexAttribDivisor`; `drawBuffers`; `texImage3D`, `texSubImage3D`, `copyTexSubImage3D`, `compressedTexImage3D`, `compressedTexSubImage3D`, `framebufferTextureLayer`; `texStorage2D`, `texStorage3D`; `renderbufferStorageMultisample`, `blitFramebuffer`; `readBuffer`; `fenceSync`, `clientWaitSync`, `waitSync`, `getSyncParameter`, `deleteSync`, `isSync`; `createQuery`, `deleteQuery`, `isQuery`, `beginQuery`, `endQuery`, `getQuery`, `getQueryParameter`, `getQueryObjectui64v`; `queryCounter`; `vertexAttribIPointer`, `vertexAttribI4i`/`I4iv`/`I4ui`/`I4uiv`; `clearBufferfv`/`iv`/`uiv`/`fi`; `uniformMatrix2x3fv`…`4x3fv`; `getUniformBlockIndex`, `uniformBlockBinding`, `bindBufferBase`, `bindBufferRange`; `createSampler`, `deleteSampler`, `isSampler`, `bindSampler`, `samplerParameteri`/`f`; `copyBufferSubData`; `createTransformFeedback`, `deleteTransformFeedback`, `isTransformFeedback`, `bindTransformFeedback`, `transformFeedbackVaryings`, `begin`/`end`/`pause`/`resumeTransformFeedback`; `importDmabuf` — and two that never throw: `invalidateFramebuffer`/`invalidateSubFramebuffer` (a no-op without the entry point) and `drawRangeElements` (falls back to `drawElements`) |
 | the rest | `clear`, `clearColor`, `clearDepthf`, `viewport`, `enable`, `disable`, `lineWidth`, `pixelStorei`, `getParameter`, `getIntegerv`, `getFloatv`, `getBooleanv`, `getError`, `getString`, `readPixels`, `finish`, `flush` |
 
 `texImage2D` accepts `null` pixels, which is how a texture is allocated to be
@@ -320,7 +320,11 @@ gpu.makeCurrent(surface);
 gpu.features            // { vertexArrayObject, instancedArrays, drawBuffers,
                         //   texture3D, textureStorage, multisample,
                         //   readBuffer, sync, timerQuery, timestampQuery,
-                        //   dmabufImport, dmabufImportModifiers,
+                        //   integerAttributes, clearBuffer,
+                        //   nonSquareMatrices, uniformBuffer,
+                        //   samplerObjects, copyBuffer,
+                        //   invalidateFramebuffer, drawRangeElements,
+                        //   transformFeedback, dmabufImport, dmabufImportModifiers,
                         //   dmabufImportExternal }
 if (gpu.features.instancedArrays)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -356,6 +360,15 @@ core profile, the default; the legacy profile's route is in parentheses.
 | `sync` | `fenceSync`, `clientWaitSync`, `waitSync`, `getSyncParameter`, `deleteSync`, `isSync` | ES 3.0, or `APPLE_sync` | always (`ARB_sync`) |
 | `timerQuery` | `createQuery`, `deleteQuery`, `isQuery`, `beginQuery`, `endQuery`, `getQuery`, `getQueryParameter`, `getQueryObjectui64v` | only with `GL_EXT_disjoint_timer_query`, on ES 3.0 as on 2.0 | always (`EXT_timer_query`) |
 | `timestampQuery` | `queryCounter` | only with `GL_EXT_disjoint_timer_query` | always, over a clock of 0 bits (absent) |
+| `integerAttributes` | `vertexAttribIPointer`, `vertexAttribI4i`, `…I4iv`, `…I4ui`, `…I4uiv` | ES 3.0 | always (`EXT_gpu_shader4`) |
+| `clearBuffer` | `clearBufferfv`, `clearBufferiv`, `clearBufferuiv`, `clearBufferfi` | ES 3.0 | always (absent) |
+| `nonSquareMatrices` | `uniformMatrix2x3fv` and the other five | ES 3.0 | always (core since GL 2.1) |
+| `uniformBuffer` | `getUniformBlockIndex`, `uniformBlockBinding`, `bindBufferBase`, `bindBufferRange` | ES 3.0 | always (`ARB_uniform_buffer_object`) |
+| `samplerObjects` | `createSampler`, `deleteSampler`, `isSampler`, `bindSampler`, `samplerParameteri`, `samplerParameterf` | ES 3.0 | always (`ARB_sampler_objects`) |
+| `copyBuffer` | `copyBufferSubData` | ES 3.0 | always (`ARB_copy_buffer`) |
+| `transformFeedback` | `createTransformFeedback`, `deleteTransformFeedback`, `isTransformFeedback`, `bindTransformFeedback`, `transformFeedbackVaryings`, `beginTransformFeedback`, `endTransformFeedback`, `pauseTransformFeedback`, `resumeTransformFeedback`, `bindBufferBase`, `bindBufferRange` | ES 3.0 | always (absent) |
+| `invalidateFramebuffer` | `invalidateFramebuffer`, `invalidateSubFramebuffer` — a no-op where false | ES 3.0 | never: GL 4.3 is past macOS's 4.1 |
+| `drawRangeElements` | `drawRangeElements` — draws with `drawElements` where false | ES 3.0 | always |
 
 The separate stencil setters are core ES 2.0 and need no flag.
 

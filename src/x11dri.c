@@ -417,6 +417,8 @@ static struct {
     void (*TexParameteri)(GLenum, GLenum, GLint);
     void (*TexParameterf)(GLenum, GLenum, GLfloat);
     void (*GenerateMipmap)(GLenum);
+    void (*CopyTexImage2D)(GLenum, GLint, GLenum, GLint, GLint, GLsizei, GLsizei, GLint);
+    void (*CopyTexSubImage2D)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei);
     // blending and the rest of the per-fragment state
     void (*BlendFunc)(GLenum, GLenum);
     void (*BlendFuncSeparate)(GLenum, GLenum, GLenum, GLenum);
@@ -454,6 +456,10 @@ static struct {
     void (*VertexAttrib2f)(GLuint, GLfloat, GLfloat);
     void (*VertexAttrib3f)(GLuint, GLfloat, GLfloat, GLfloat);
     void (*VertexAttrib4f)(GLuint, GLfloat, GLfloat, GLfloat, GLfloat);
+    void (*VertexAttrib1fv)(GLuint, const GLfloat *);
+    void (*VertexAttrib2fv)(GLuint, const GLfloat *);
+    void (*VertexAttrib3fv)(GLuint, const GLfloat *);
+    void (*VertexAttrib4fv)(GLuint, const GLfloat *);
     void (*BufferSubData)(GLenum, GLintptr, GLsizeiptr, const void *);
     // framebuffer and renderbuffer objects: render to texture
     void (*GenFramebuffers)(GLsizei, GLuint *);
@@ -537,6 +543,47 @@ static struct {
     void (*GetQueryObjectuiv)(GLuint, GLenum, GLuint *);
     void (*GetQueryObjectui64v)(GLuint, GLenum, GLuint64 *);
     void (*QueryCounter)(GLuint, GLenum);
+    // the rest of WebGL 2: integer attributes, per-buffer clears, non-square
+    // matrices, uniform blocks, samplers, buffer copies, invalidation,
+    // ranged draws and transform feedback
+    void (*VertexAttribIPointer)(GLuint, GLint, GLenum, GLsizei, const void *);
+    void (*VertexAttribI4i)(GLuint, GLint, GLint, GLint, GLint);
+    void (*VertexAttribI4iv)(GLuint, const GLint *);
+    void (*VertexAttribI4ui)(GLuint, GLuint, GLuint, GLuint, GLuint);
+    void (*VertexAttribI4uiv)(GLuint, const GLuint *);
+    void (*ClearBufferfv)(GLenum, GLint, const GLfloat *);
+    void (*ClearBufferiv)(GLenum, GLint, const GLint *);
+    void (*ClearBufferuiv)(GLenum, GLint, const GLuint *);
+    void (*ClearBufferfi)(GLenum, GLint, GLfloat, GLint);
+    void (*UniformMatrix2x3fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    void (*UniformMatrix2x4fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    void (*UniformMatrix3x2fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    void (*UniformMatrix3x4fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    void (*UniformMatrix4x2fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    void (*UniformMatrix4x3fv)(GLint, GLsizei, GLboolean, const GLfloat *);
+    GLuint (*GetUniformBlockIndex)(GLuint, const GLchar *);
+    void (*UniformBlockBinding)(GLuint, GLuint, GLuint);
+    void (*BindBufferBase)(GLenum, GLuint, GLuint);
+    void (*BindBufferRange)(GLenum, GLuint, GLuint, GLintptr, GLsizeiptr);
+    void (*GenSamplers)(GLsizei, GLuint *);
+    void (*DeleteSamplers)(GLsizei, const GLuint *);
+    GLboolean (*IsSampler)(GLuint);
+    void (*BindSampler)(GLuint, GLuint);
+    void (*SamplerParameteri)(GLuint, GLenum, GLint);
+    void (*SamplerParameterf)(GLuint, GLenum, GLfloat);
+    void (*CopyBufferSubData)(GLenum, GLenum, GLintptr, GLintptr, GLsizeiptr);
+    void (*InvalidateFramebuffer)(GLenum, GLsizei, const GLenum *);
+    void (*InvalidateSubFramebuffer)(GLenum, GLsizei, const GLenum *, GLint, GLint, GLsizei, GLsizei);
+    void (*DrawRangeElements)(GLenum, GLuint, GLuint, GLsizei, GLenum, const void *);
+    void (*GenTransformFeedbacks)(GLsizei, GLuint *);
+    void (*DeleteTransformFeedbacks)(GLsizei, const GLuint *);
+    GLboolean (*IsTransformFeedback)(GLuint);
+    void (*BindTransformFeedback)(GLenum, GLuint);
+    void (*TransformFeedbackVaryings)(GLuint, GLsizei, const GLchar *const *, GLenum);
+    void (*BeginTransformFeedback)(GLenum);
+    void (*EndTransformFeedback)(void);
+    void (*PauseTransformFeedback)(void);
+    void (*ResumeTransformFeedback)(void);
     // GL_OES_EGL_image: the receiving end of an EGLImage. Resolved next to
     // the EGL image entry points, and null wherever they are.
     void (*EGLImageTargetTexture2DOES)(GLenum, void *);
@@ -717,6 +764,8 @@ static const char *fill_gl_table(void *h) {
     S(TexImage2D, "glTexImage2D"); S(TexSubImage2D, "glTexSubImage2D");
     S(TexParameteri, "glTexParameteri"); S(TexParameterf, "glTexParameterf");
     S(GenerateMipmap, "glGenerateMipmap");
+    S(CopyTexImage2D, "glCopyTexImage2D");
+    S(CopyTexSubImage2D, "glCopyTexSubImage2D");
     S(BlendFunc, "glBlendFunc"); S(BlendFuncSeparate, "glBlendFuncSeparate");
     S(BlendEquation, "glBlendEquation");
     S(BlendEquationSeparate, "glBlendEquationSeparate");
@@ -740,6 +789,8 @@ static const char *fill_gl_table(void *h) {
     S(BindAttribLocation, "glBindAttribLocation");
     S(VertexAttrib1f, "glVertexAttrib1f"); S(VertexAttrib2f, "glVertexAttrib2f");
     S(VertexAttrib3f, "glVertexAttrib3f"); S(VertexAttrib4f, "glVertexAttrib4f");
+    S(VertexAttrib1fv, "glVertexAttrib1fv"); S(VertexAttrib2fv, "glVertexAttrib2fv");
+    S(VertexAttrib3fv, "glVertexAttrib3fv"); S(VertexAttrib4fv, "glVertexAttrib4fv");
     S(BufferSubData, "glBufferSubData");
     S(GenFramebuffers, "glGenFramebuffers");
     S(DeleteFramebuffers, "glDeleteFramebuffers");
@@ -936,6 +987,20 @@ typedef struct {
         { name, NULL, 15 },                                                   \
         { name "EXT", "GL_EXT_disjoint_timer_query", 0 } } }
 
+// ES 3.0 or desktop `desk`, with no extension spelling.
+#define CORE_FN(field, feature, name, desk)                                   \
+    { (void **)&gl.field, feature, { { name, NULL, desk } } }
+// The same, or on a desktop context too old for it, the ARB extension that
+// carries the identical (unsuffixed) entry point.
+#define ARB_FN(field, feature, name, desk, ext)                               \
+    { (void **)&gl.field, feature, { { name, NULL, desk }, { name, ext, 0 } } }
+// Integer vertex attributes: ES 3.0, desktop 3.0 — and EXT_gpu_shader4, the
+// legacy profile's way to them, which spells them with an EXT suffix.
+#define INT_ATTRIB_FN(field, name)                                            \
+    { (void **)&gl.field, "integerAttributes", {                              \
+        { name, NULL, 30 },                                                   \
+        { name "EXT", "GL_EXT_gpu_shader4", 0 } } }
+
 static const GlOptional gl_optional[] = {
     { (void **)&gl.GenVertexArrays, "vertexArrayObject", {
         { "glGenVertexArrays", NULL, 30 },
@@ -1047,10 +1112,68 @@ static const GlOptional gl_optional[] = {
     { (void **)&gl.QueryCounter, "timestampQuery", {
         { "glQueryCounter", NULL, DESKTOP_ONLY(33) },
         { "glQueryCounter", "GL_ARB_timer_query", 0 },
-        { "glQueryCounterEXT", "GL_EXT_disjoint_timer_query", 0 } } }
+        { "glQueryCounterEXT", "GL_EXT_disjoint_timer_query", 0 } } },
+
+    // The rest of WebGL 2. None of it has an ES 2.0 extension worth chasing
+    // (the ones that exist are desktop's), so on the GLES flavor each is ES
+    // 3.0 or nothing; on desktop each is the version it entered core in, or
+    // the ARB extension the 2.1 legacy profile may offer instead.
+    INT_ATTRIB_FN(VertexAttribIPointer, "glVertexAttribIPointer"),
+    INT_ATTRIB_FN(VertexAttribI4i, "glVertexAttribI4i"),
+    INT_ATTRIB_FN(VertexAttribI4iv, "glVertexAttribI4iv"),
+    INT_ATTRIB_FN(VertexAttribI4ui, "glVertexAttribI4ui"),
+    INT_ATTRIB_FN(VertexAttribI4uiv, "glVertexAttribI4uiv"),
+    CORE_FN(ClearBufferfv, "clearBuffer", "glClearBufferfv", 30),
+    CORE_FN(ClearBufferiv, "clearBuffer", "glClearBufferiv", 30),
+    CORE_FN(ClearBufferuiv, "clearBuffer", "glClearBufferuiv", 30),
+    CORE_FN(ClearBufferfi, "clearBuffer", "glClearBufferfi", 30),
+    // desktop 2.1, so the legacy profile has them too
+    CORE_FN(UniformMatrix2x3fv, "nonSquareMatrices", "glUniformMatrix2x3fv", 21),
+    CORE_FN(UniformMatrix2x4fv, "nonSquareMatrices", "glUniformMatrix2x4fv", 21),
+    CORE_FN(UniformMatrix3x2fv, "nonSquareMatrices", "glUniformMatrix3x2fv", 21),
+    CORE_FN(UniformMatrix3x4fv, "nonSquareMatrices", "glUniformMatrix3x4fv", 21),
+    CORE_FN(UniformMatrix4x2fv, "nonSquareMatrices", "glUniformMatrix4x2fv", 21),
+    CORE_FN(UniformMatrix4x3fv, "nonSquareMatrices", "glUniformMatrix4x3fv", 21),
+    // A uniform block is fed from a buffer bound at an indexed point, so the
+    // indexed binders belong to the feature as much as the block calls do —
+    // and to transform feedback's, below, which binds its output the same way.
+    ARB_FN(GetUniformBlockIndex, "uniformBuffer", "glGetUniformBlockIndex", 31, "GL_ARB_uniform_buffer_object"),
+    ARB_FN(UniformBlockBinding, "uniformBuffer", "glUniformBlockBinding", 31, "GL_ARB_uniform_buffer_object"),
+    ARB_FN(BindBufferBase, "uniformBuffer", "glBindBufferBase", 30, "GL_ARB_uniform_buffer_object"),
+    ARB_FN(BindBufferRange, "uniformBuffer", "glBindBufferRange", 30, "GL_ARB_uniform_buffer_object"),
+    ARB_FN(GenSamplers, "samplerObjects", "glGenSamplers", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(DeleteSamplers, "samplerObjects", "glDeleteSamplers", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(IsSampler, "samplerObjects", "glIsSampler", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(BindSampler, "samplerObjects", "glBindSampler", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(SamplerParameteri, "samplerObjects", "glSamplerParameteri", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(SamplerParameterf, "samplerObjects", "glSamplerParameterf", 33, "GL_ARB_sampler_objects"),
+    ARB_FN(CopyBufferSubData, "copyBuffer", "glCopyBufferSubData", 31, "GL_ARB_copy_buffer"),
+    // Desktop 4.3 — past macOS's 4.1, so absent there. The wrappers then do
+    // nothing, which is a correct implementation of a hint.
+    ARB_FN(InvalidateFramebuffer, "invalidateFramebuffer", "glInvalidateFramebuffer", 43, "GL_ARB_invalidate_subdata"),
+    ARB_FN(InvalidateSubFramebuffer, "invalidateFramebuffer", "glInvalidateSubFramebuffer", 43, "GL_ARB_invalidate_subdata"),
+    // Desktop 1.2; where it is missing the wrapper draws with drawElements,
+    // which differs from it only by a hint.
+    CORE_FN(DrawRangeElements, "drawRangeElements", "glDrawRangeElements", 12),
+    // Transform feedback objects (and pause/resume) came with desktop 4.0,
+    // the capture itself with 3.0; WebGL 2 needs all of it.
+    ARB_FN(GenTransformFeedbacks, "transformFeedback", "glGenTransformFeedbacks", 40, "GL_ARB_transform_feedback2"),
+    ARB_FN(DeleteTransformFeedbacks, "transformFeedback", "glDeleteTransformFeedbacks", 40, "GL_ARB_transform_feedback2"),
+    ARB_FN(IsTransformFeedback, "transformFeedback", "glIsTransformFeedback", 40, "GL_ARB_transform_feedback2"),
+    ARB_FN(BindTransformFeedback, "transformFeedback", "glBindTransformFeedback", 40, "GL_ARB_transform_feedback2"),
+    ARB_FN(PauseTransformFeedback, "transformFeedback", "glPauseTransformFeedback", 40, "GL_ARB_transform_feedback2"),
+    ARB_FN(ResumeTransformFeedback, "transformFeedback", "glResumeTransformFeedback", 40, "GL_ARB_transform_feedback2"),
+    CORE_FN(TransformFeedbackVaryings, "transformFeedback", "glTransformFeedbackVaryings", 30),
+    CORE_FN(BeginTransformFeedback, "transformFeedback", "glBeginTransformFeedback", 30),
+    CORE_FN(EndTransformFeedback, "transformFeedback", "glEndTransformFeedback", 30),
+    CORE_FN(BindBufferBase, "transformFeedback", "glBindBufferBase", 30),
+    CORE_FN(BindBufferRange, "transformFeedback", "glBindBufferRange", 30)
 };
 #undef SYNC_FN
 #undef QUERY_FN
+#undef CORE_FN
+#undef ARB_FN
+#undef INT_ATTRIB_FN
 
 // GL's extension string is space-separated, and one name can be a prefix of
 // another (GL_EXT_draw_buffers / GL_EXT_draw_buffers_indexed), so match on
@@ -1145,9 +1268,15 @@ static void resolve_optional_gl(EGLContext ctx) {
         es_major = 2;
     const char *exts = gl_extensions_string();
 
+    // Cleared in a pass of their own: a slot that two features share (the
+    // indexed buffer binders) is listed once per feature, and whichever row
+    // resolves it first must not be undone by the other.
+    for (size_t i = 0; i < sizeof(gl_optional) / sizeof(gl_optional[0]); i++)
+        *gl_optional[i].slot = NULL;
     for (size_t i = 0; i < sizeof(gl_optional) / sizeof(gl_optional[0]); i++) {
         const GlOptional *o = &gl_optional[i];
-        *o->slot = NULL;
+        if (*o->slot)
+            continue;
         for (int c = 0; c < 4 && o->cand[c].name; c++) {
             int need = o->cand[c].desk < 0 ? -o->cand[c].desk : o->cand[c].desk;
             if (o->cand[c].ext
@@ -2380,15 +2509,18 @@ static napi_value Gl_uniform1iv(napi_env env, napi_callback_info info) {
     return NULL;
 }
 
-static napi_value uniform_matrix(napi_env env, napi_callback_info info, int order,
+// `stride` is the floats in one matrix: columns × rows.
+static napi_value uniform_matrix(napi_env env, napi_callback_info info, size_t stride,
                                  void (*fn)(GLint, GLsizei, GLboolean, const GLfloat *),
                                  const char *what) {
     GET_ARGS(env, info, 3); NEED_GL(env);
+    if (!fn)
+        THROWF(env, "%s is not available here: the context is not ES 3.0 "
+                    "(see gpu.features.nonSquareMatrices)", what);
     bool transpose = arg_bool(env, args[1]);
     napi_typedarray_type type;
     size_t len;
     void *data;
-    size_t stride = (size_t)(order * order);
     if (napi_get_typedarray_info(env, args[2], &type, &len, &data, NULL, NULL) != napi_ok ||
         type != napi_float32_array || len == 0 || len % stride != 0)
         THROWF(env, "%s expects a Float32Array of %zu*n floats", what, stride);
@@ -2396,10 +2528,10 @@ static napi_value uniform_matrix(napi_env env, napi_callback_info info, int orde
     return NULL;
 }
 static napi_value Gl_uniformMatrix2fv(napi_env env, napi_callback_info info) {
-    return uniform_matrix(env, info, 2, gl.UniformMatrix2fv, "uniformMatrix2fv");
+    return uniform_matrix(env, info, 4, gl.UniformMatrix2fv, "uniformMatrix2fv");
 }
 static napi_value Gl_uniformMatrix3fv(napi_env env, napi_callback_info info) {
-    return uniform_matrix(env, info, 3, gl.UniformMatrix3fv, "uniformMatrix3fv");
+    return uniform_matrix(env, info, 9, gl.UniformMatrix3fv, "uniformMatrix3fv");
 }
 
 // --- attributes and buffer updates -----------------------------------------
@@ -2746,7 +2878,7 @@ static napi_value Gl_getVertexAttrib(napi_env env, napi_callback_info info) {
             }
             return out;
         }
-        case 0x8622: case 0x886A: { // ARRAY_ENABLED, ARRAY_NORMALIZED
+        case 0x8622: case 0x886A: case 0x88FD: { // ARRAY_ENABLED, _NORMALIZED, _INTEGER
             GLint v = 0;
             gl.GetVertexAttribiv(index, pname, &v);
             return mk_bool(env, v != 0);
@@ -3360,9 +3492,464 @@ static napi_value Gl_queryCounter(napi_env env, napi_callback_info info) {
     return NULL;
 }
 
+
+// --- the rest of WebGL 2 ---------------------------------------------------
+//
+// Values for the vector setters and the per-buffer clears come as WebGL
+// takes them: a TypedArray of the matching element type or a plain array,
+// with an optional element offset into it. They are copied out into a small
+// local array, so a short one is refused here rather than read past by GL.
+
+typedef enum { VEC_F32, VEC_I32, VEC_U32 } VecKind;
+
+static bool read_vec(napi_env env, napi_value v, size_t offset, VecKind kind,
+                     void *out, size_t n, const char *what) {
+    napi_typedarray_type type;
+    size_t len;
+    void *data;
+    bool is_array = false;
+    if (napi_get_typedarray_info(env, v, &type, &len, &data, NULL, NULL) == napi_ok) {
+        napi_typedarray_type want = kind == VEC_F32 ? napi_float32_array
+                                  : kind == VEC_I32 ? napi_int32_array
+                                                    : napi_uint32_array;
+        if (type != want)
+            goto bad;
+        if (len < offset || len - offset < n)
+            goto bad;
+        memcpy(out, (char *)data + offset * 4, n * 4);
+        return true;
+    }
+    napi_is_array(env, v, &is_array);
+    if (!is_array)
+        goto bad;
+    uint32_t alen = 0;
+    napi_get_array_length(env, v, &alen);
+    if (alen < offset || alen - offset < n)
+        goto bad;
+    for (size_t i = 0; i < n; i++) {
+        napi_value e;
+        if (napi_get_element(env, v, (uint32_t)(offset + i), &e) != napi_ok)
+            goto bad;
+        if (kind == VEC_F32)      ((GLfloat *)out)[i] = (GLfloat)arg_f64(env, e);
+        else if (kind == VEC_I32) ((GLint *)out)[i] = arg_i32(env, e);
+        else                      ((GLuint *)out)[i] = arg_u32(env, e);
+    }
+    return true;
+bad:
+    napi_throw_type_error(env, NULL, what);
+    return false;
+}
+
+// An optional trailing element offset (WebGL 2's srcOffset), 0 when absent.
+static size_t opt_offset(napi_env env, size_t argc, napi_value *args, size_t i) {
+    if (argc <= i)
+        return 0;
+    napi_valuetype t = napi_undefined;
+    napi_typeof(env, args[i], &t);
+    return t == napi_number ? arg_u32(env, args[i]) : 0;
+}
+
+// vertexAttrib{1,2,3,4}fv(index, values) — the constant value an attribute
+// takes while its array is disabled. Core ES 2.0.
+#define VERTEX_ATTRIB_FV(jsname, n, field)                                    \
+    static napi_value jsname(napi_env env, napi_callback_info info) {         \
+        GET_ARGS(env, info, 2); NEED_GL(env);                                 \
+        GLfloat v[4];                                                         \
+        if (!read_vec(env, args[1], 0, VEC_F32, v, n,                         \
+                      #field " expects a Float32Array or array of at least "  \
+                      #n " numbers"))                                         \
+            return NULL;                                                      \
+        gl.field(arg_u32(env, args[0]), v);                                   \
+        return NULL;                                                          \
+    }
+VERTEX_ATTRIB_FV(Gl_vertexAttrib1fv, 1, VertexAttrib1fv)
+VERTEX_ATTRIB_FV(Gl_vertexAttrib2fv, 2, VertexAttrib2fv)
+VERTEX_ATTRIB_FV(Gl_vertexAttrib3fv, 3, VertexAttrib3fv)
+VERTEX_ATTRIB_FV(Gl_vertexAttrib4fv, 4, VertexAttrib4fv)
+#undef VERTEX_ATTRIB_FV
+
+// copyTexImage2D(target, level, internalformat, x, y, width, height, border)
+static napi_value Gl_copyTexImage2D(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 8); NEED_GL(env);
+    gl.CopyTexImage2D(arg_u32(env, args[0]), arg_i32(env, args[1]),
+                      arg_u32(env, args[2]), arg_i32(env, args[3]),
+                      arg_i32(env, args[4]), arg_i32(env, args[5]),
+                      arg_i32(env, args[6]), arg_i32(env, args[7]));
+    return NULL;
+}
+// copyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height)
+static napi_value Gl_copyTexSubImage2D(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 8); NEED_GL(env);
+    gl.CopyTexSubImage2D(arg_u32(env, args[0]), arg_i32(env, args[1]),
+                         arg_i32(env, args[2]), arg_i32(env, args[3]),
+                         arg_i32(env, args[4]), arg_i32(env, args[5]),
+                         arg_i32(env, args[6]), arg_i32(env, args[7]));
+    return NULL;
+}
+
+// vertexAttribIPointer(index, size, type, stride, offset) — an attribute the
+// shader declares as int/uint (or ivecN/uvecN), read from the bound
+// ARRAY_BUFFER without conversion to float. `offset` is a byte offset into
+// that buffer, as for vertexAttribPointer.
+static napi_value Gl_vertexAttribIPointer(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 5); NEED_GL(env);
+    NEED_FN(env, VertexAttribIPointer, "integer vertex attributes");
+    gl.VertexAttribIPointer(arg_u32(env, args[0]), arg_i32(env, args[1]),
+                            arg_u32(env, args[2]), arg_i32(env, args[3]),
+                            (const void *)(intptr_t)arg_i32(env, args[4]));
+    return NULL;
+}
+static napi_value Gl_vertexAttribI4i(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 5); NEED_GL(env);
+    NEED_FN(env, VertexAttribI4i, "integer vertex attributes");
+    gl.VertexAttribI4i(arg_u32(env, args[0]), arg_i32(env, args[1]),
+                       arg_i32(env, args[2]), arg_i32(env, args[3]),
+                       arg_i32(env, args[4]));
+    return NULL;
+}
+static napi_value Gl_vertexAttribI4iv(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    NEED_FN(env, VertexAttribI4iv, "integer vertex attributes");
+    GLint v[4];
+    if (!read_vec(env, args[1], 0, VEC_I32, v, 4,
+                  "vertexAttribI4iv expects an Int32Array or array of at least 4 numbers"))
+        return NULL;
+    gl.VertexAttribI4iv(arg_u32(env, args[0]), v);
+    return NULL;
+}
+static napi_value Gl_vertexAttribI4ui(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 5); NEED_GL(env);
+    NEED_FN(env, VertexAttribI4ui, "integer vertex attributes");
+    gl.VertexAttribI4ui(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                        arg_u32(env, args[2]), arg_u32(env, args[3]),
+                        arg_u32(env, args[4]));
+    return NULL;
+}
+static napi_value Gl_vertexAttribI4uiv(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    NEED_FN(env, VertexAttribI4uiv, "integer vertex attributes");
+    GLuint v[4];
+    if (!read_vec(env, args[1], 0, VEC_U32, v, 4,
+                  "vertexAttribI4uiv expects a Uint32Array or array of at least 4 numbers"))
+        return NULL;
+    gl.VertexAttribI4uiv(arg_u32(env, args[0]), v);
+    return NULL;
+}
+
+// clearBuffer{fv,iv,uiv}(buffer, drawbuffer, values, srcOffset?) — clear one
+// attachment to a value of its own type: COLOR takes four components, DEPTH
+// (fv) and STENCIL (iv) one.
+#define GL_COLOR_ 0x1800
+#define CLEAR_BUFFER_V(jsname, field, ctype, kind, what)                      \
+    static napi_value jsname(napi_env env, napi_callback_info info) {         \
+        GET_ARGS(env, info, 4); NEED_GL(env);                                 \
+        NEED_FN(env, field, "per-buffer clears");                             \
+        GLenum buffer = arg_u32(env, args[0]);                                \
+        ctype v[4] = { 0 };                                                   \
+        if (!read_vec(env, args[2], opt_offset(env, argc, args, 3), kind, v,  \
+                      buffer == GL_COLOR_ ? 4 : 1,                            \
+                      what " expects a typed array or array with 4 values "   \
+                           "for COLOR, 1 otherwise"))                         \
+            return NULL;                                                      \
+        gl.field(buffer, arg_i32(env, args[1]), v);                           \
+        return NULL;                                                          \
+    }
+CLEAR_BUFFER_V(Gl_clearBufferfv, ClearBufferfv, GLfloat, VEC_F32, "clearBufferfv")
+CLEAR_BUFFER_V(Gl_clearBufferiv, ClearBufferiv, GLint, VEC_I32, "clearBufferiv")
+CLEAR_BUFFER_V(Gl_clearBufferuiv, ClearBufferuiv, GLuint, VEC_U32, "clearBufferuiv")
+#undef CLEAR_BUFFER_V
+#undef GL_COLOR_
+// clearBufferfi(DEPTH_STENCIL, 0, depth, stencil)
+static napi_value Gl_clearBufferfi(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 4); NEED_GL(env);
+    NEED_FN(env, ClearBufferfi, "per-buffer clears");
+    gl.ClearBufferfi(arg_u32(env, args[0]), arg_i32(env, args[1]),
+                     (GLfloat)arg_f64(env, args[2]), arg_i32(env, args[3]));
+    return NULL;
+}
+
+// uniformMatrixCxRfv(location, transpose, value): C columns of R rows each
+static napi_value Gl_uniformMatrix2x3fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 6, gl.UniformMatrix2x3fv, "uniformMatrix2x3fv");
+}
+static napi_value Gl_uniformMatrix2x4fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 8, gl.UniformMatrix2x4fv, "uniformMatrix2x4fv");
+}
+static napi_value Gl_uniformMatrix3x2fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 6, gl.UniformMatrix3x2fv, "uniformMatrix3x2fv");
+}
+static napi_value Gl_uniformMatrix3x4fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 12, gl.UniformMatrix3x4fv, "uniformMatrix3x4fv");
+}
+static napi_value Gl_uniformMatrix4x2fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 8, gl.UniformMatrix4x2fv, "uniformMatrix4x2fv");
+}
+static napi_value Gl_uniformMatrix4x3fv(napi_env env, napi_callback_info info) {
+    return uniform_matrix(env, info, 12, gl.UniformMatrix4x3fv, "uniformMatrix4x3fv");
+}
+
+// getUniformBlockIndex(program, name) — INVALID_INDEX (0xFFFFFFFF) for a
+// block the program does not have
+static napi_value Gl_getUniformBlockIndex(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    NEED_FN(env, GetUniformBlockIndex, "uniform buffers");
+    char name[256];
+    size_t n = 0;
+    if (napi_get_value_string_utf8(env, args[1], name, sizeof(name), &n) != napi_ok)
+        THROW(env, "getUniformBlockIndex expects a block name");
+    return mk_u32(env, gl.GetUniformBlockIndex(arg_u32(env, args[0]), name));
+}
+// uniformBlockBinding(program, blockIndex, binding) — which indexed
+// UNIFORM_BUFFER binding point the block reads from
+static napi_value Gl_uniformBlockBinding(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 3); NEED_GL(env);
+    NEED_FN(env, UniformBlockBinding, "uniform buffers");
+    gl.UniformBlockBinding(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                           arg_u32(env, args[2]));
+    return NULL;
+}
+// bindBufferBase(target, index, buffer) — UNIFORM_BUFFER or
+// TRANSFORM_FEEDBACK_BUFFER, at one of its numbered binding points
+static napi_value Gl_bindBufferBase(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 3); NEED_GL(env);
+    NEED_FN(env, BindBufferBase, "indexed buffer bindings");
+    gl.BindBufferBase(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                      arg_u32(env, args[2]));
+    return NULL;
+}
+// bindBufferRange(target, index, buffer, offset, size) — bytes
+static napi_value Gl_bindBufferRange(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 5); NEED_GL(env);
+    NEED_FN(env, BindBufferRange, "indexed buffer bindings");
+    gl.BindBufferRange(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                       arg_u32(env, args[2]), (GLintptr)arg_f64(env, args[3]),
+                       (GLsizeiptr)arg_f64(env, args[4]));
+    return NULL;
+}
+
+// Sampler objects: filtering and wrapping state bound to a texture unit,
+// overriding the parameters of whatever texture is bound there.
+static napi_value Gl_createSampler(napi_env env, napi_callback_info info) {
+    (void)info; NEED_GL(env);
+    NEED_FN(env, GenSamplers, "sampler objects");
+    GLuint s = 0;
+    gl.GenSamplers(1, &s);
+    return mk_u32(env, s);
+}
+static napi_value Gl_deleteSampler(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 1); NEED_GL(env);
+    NEED_FN(env, DeleteSamplers, "sampler objects");
+    GLuint s = arg_u32(env, args[0]);
+    gl.DeleteSamplers(1, &s);
+    return NULL;
+}
+static napi_value Gl_isSampler(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 1); NEED_GL(env);
+    NEED_FN(env, IsSampler, "sampler objects");
+    return mk_bool(env, gl.IsSampler(arg_u32(env, args[0])) != 0);
+}
+// bindSampler(unit, sampler) — `unit` is the number, 0..n, not TEXTURE0 + n
+static napi_value Gl_bindSampler(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    NEED_FN(env, BindSampler, "sampler objects");
+    gl.BindSampler(arg_u32(env, args[0]), arg_u32(env, args[1]));
+    return NULL;
+}
+static napi_value Gl_samplerParameteri(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 3); NEED_GL(env);
+    NEED_FN(env, SamplerParameteri, "sampler objects");
+    gl.SamplerParameteri(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                         arg_i32(env, args[2]));
+    return NULL;
+}
+static napi_value Gl_samplerParameterf(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 3); NEED_GL(env);
+    NEED_FN(env, SamplerParameterf, "sampler objects");
+    gl.SamplerParameterf(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                         (GLfloat)arg_f64(env, args[2]));
+    return NULL;
+}
+
+// copyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size)
+// — bytes, buffer to buffer on the GPU
+static napi_value Gl_copyBufferSubData(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 5); NEED_GL(env);
+    NEED_FN(env, CopyBufferSubData, "buffer copies");
+    gl.CopyBufferSubData(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                         (GLintptr)arg_f64(env, args[2]),
+                         (GLintptr)arg_f64(env, args[3]),
+                         (GLsizeiptr)arg_f64(env, args[4]));
+    return NULL;
+}
+
+// The attachment list invalidateFramebuffer takes: a plain array or a
+// Uint32Array/Int32Array of enums.
+static bool enum_list(napi_env env, napi_value v, GLenum *out, uint32_t max,
+                      uint32_t *n, const char *what) {
+    bool is_array = false;
+    napi_is_array(env, v, &is_array);
+    if (is_array) {
+        napi_get_array_length(env, v, n);
+        if (*n > max)
+            goto bad;
+        for (uint32_t i = 0; i < *n; i++) {
+            napi_value e;
+            if (napi_get_element(env, v, i, &e) != napi_ok)
+                goto bad;
+            out[i] = arg_u32(env, e);
+        }
+        return true;
+    }
+    napi_typedarray_type type;
+    size_t len;
+    void *data;
+    if (napi_get_typedarray_info(env, v, &type, &len, &data, NULL, NULL) != napi_ok ||
+        (type != napi_uint32_array && type != napi_int32_array) || len > max)
+        goto bad;
+    memcpy(out, data, len * 4);
+    *n = (uint32_t)len;
+    return true;
+bad:
+    napi_throw_type_error(env, NULL, what);
+    return false;
+}
+
+// invalidateFramebuffer(target, attachments) — a hint that the contents are
+// no longer needed. Where the driver has no entry point for it (desktop GL
+// before 4.3: macOS) this does nothing, which honours the hint's contract.
+static napi_value Gl_invalidateFramebuffer(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    GLenum att[20];
+    uint32_t n = 0;
+    if (!enum_list(env, args[1], att, 20, &n,
+                   "invalidateFramebuffer expects an array of at most 20 attachments"))
+        return NULL;
+    if (gl.InvalidateFramebuffer)
+        gl.InvalidateFramebuffer(arg_u32(env, args[0]), (GLsizei)n, att);
+    return NULL;
+}
+// invalidateSubFramebuffer(target, attachments, x, y, width, height)
+static napi_value Gl_invalidateSubFramebuffer(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 6); NEED_GL(env);
+    GLenum att[20];
+    uint32_t n = 0;
+    if (!enum_list(env, args[1], att, 20, &n,
+                   "invalidateSubFramebuffer expects an array of at most 20 attachments"))
+        return NULL;
+    if (gl.InvalidateSubFramebuffer)
+        gl.InvalidateSubFramebuffer(arg_u32(env, args[0]), (GLsizei)n, att,
+                                    arg_i32(env, args[2]), arg_i32(env, args[3]),
+                                    arg_i32(env, args[4]), arg_i32(env, args[5]));
+    return NULL;
+}
+
+// drawRangeElements(mode, start, end, count, type, offset) — drawElements
+// with a promise about the index range; without the entry point it is
+// drawElements, the promise unused.
+static napi_value Gl_drawRangeElements(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 6); NEED_GL(env);
+    const void *offset = (const void *)(intptr_t)arg_i32(env, args[5]);
+    if (gl.DrawRangeElements)
+        gl.DrawRangeElements(arg_u32(env, args[0]), arg_u32(env, args[1]),
+                             arg_u32(env, args[2]), arg_i32(env, args[3]),
+                             arg_u32(env, args[4]), offset);
+    else
+        gl.DrawElements(arg_u32(env, args[0]), arg_i32(env, args[3]),
+                        arg_u32(env, args[4]), offset);
+    return NULL;
+}
+
+// Transform feedback: vertex shader outputs captured into buffers bound at
+// TRANSFORM_FEEDBACK_BUFFER binding points (bindBufferBase).
+static napi_value Gl_createTransformFeedback(napi_env env, napi_callback_info info) {
+    (void)info; NEED_GL(env);
+    NEED_FN(env, GenTransformFeedbacks, "transform feedback");
+    GLuint t = 0;
+    gl.GenTransformFeedbacks(1, &t);
+    return mk_u32(env, t);
+}
+static napi_value Gl_deleteTransformFeedback(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 1); NEED_GL(env);
+    NEED_FN(env, DeleteTransformFeedbacks, "transform feedback");
+    GLuint t = arg_u32(env, args[0]);
+    gl.DeleteTransformFeedbacks(1, &t);
+    return NULL;
+}
+static napi_value Gl_isTransformFeedback(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 1); NEED_GL(env);
+    NEED_FN(env, IsTransformFeedback, "transform feedback");
+    return mk_bool(env, gl.IsTransformFeedback(arg_u32(env, args[0])) != 0);
+}
+// bindTransformFeedback(TRANSFORM_FEEDBACK, tf) — 0 restores the default one
+static napi_value Gl_bindTransformFeedback(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 2); NEED_GL(env);
+    NEED_FN(env, BindTransformFeedback, "transform feedback");
+    gl.BindTransformFeedback(arg_u32(env, args[0]), arg_u32(env, args[1]));
+    return NULL;
+}
+// transformFeedbackVaryings(program, ['vOut', ...], INTERLEAVED_ATTRIBS |
+// SEPARATE_ATTRIBS) — takes effect at the next linkProgram
+static napi_value Gl_transformFeedbackVaryings(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 3); NEED_GL(env);
+    NEED_FN(env, TransformFeedbackVaryings, "transform feedback");
+    bool is_array = false;
+    napi_is_array(env, args[1], &is_array);
+    if (!is_array)
+        THROW(env, "transformFeedbackVaryings expects an array of names");
+    uint32_t n = 0;
+    NAPI_CALL(env, napi_get_array_length(env, args[1], &n));
+    if (n > 64)
+        THROW(env, "transformFeedbackVaryings: at most 64 varyings");
+    char *names[64];
+    uint32_t got = 0;
+    const char *err = NULL;
+    for (; got < n; got++) {
+        napi_value e;
+        size_t len = 0;
+        if (napi_get_element(env, args[1], got, &e) != napi_ok ||
+            napi_get_value_string_utf8(env, e, NULL, 0, &len) != napi_ok) {
+            err = "transformFeedbackVaryings: every varying must be a string";
+            break;
+        }
+        names[got] = malloc(len + 1);
+        if (!names[got]) { err = "transformFeedbackVaryings: out of memory"; break; }
+        napi_get_value_string_utf8(env, e, names[got], len + 1, &len);
+    }
+    if (!err)
+        gl.TransformFeedbackVaryings(arg_u32(env, args[0]), (GLsizei)n,
+                                     (const GLchar *const *)names,
+                                     arg_u32(env, args[2]));
+    for (uint32_t i = 0; i < got; i++)
+        free(names[i]);
+    if (err)
+        THROW(env, err);
+    return NULL;
+}
+// beginTransformFeedback(POINTS | LINES | TRIANGLES)
+static napi_value Gl_beginTransformFeedback(napi_env env, napi_callback_info info) {
+    GET_ARGS(env, info, 1); NEED_GL(env);
+    NEED_FN(env, BeginTransformFeedback, "transform feedback");
+    gl.BeginTransformFeedback(arg_u32(env, args[0]));
+    return NULL;
+}
+#define TF_VOID(jsname, field)                                                \
+    static napi_value jsname(napi_env env, napi_callback_info info) {         \
+        (void)info; NEED_GL(env);                                             \
+        NEED_FN(env, field, "transform feedback");                            \
+        gl.field();                                                           \
+        return NULL;                                                          \
+    }
+TF_VOID(Gl_endTransformFeedback, EndTransformFeedback)
+TF_VOID(Gl_pauseTransformFeedback, PauseTransformFeedback)
+TF_VOID(Gl_resumeTransformFeedback, ResumeTransformFeedback)
+#undef TF_VOID
+
 // getFeatures() -> { vertexArrayObject, instancedArrays, drawBuffers,
 //                    texture3D, textureStorage, multisample, readBuffer,
-//                    sync, timerQuery, timestampQuery, dmabufImport,
+//                    sync, timerQuery, timestampQuery, integerAttributes,
+//                    clearBuffer, nonSquareMatrices, uniformBuffer,
+//                    samplerObjects, copyBuffer, invalidateFramebuffer,
+//                    drawRangeElements, transformFeedback, dmabufImport,
 //                    dmabufImportModifiers, dmabufImportExternal }
 //
 // A feature is present only when every entry point it needs resolved, so a
@@ -4710,6 +5297,50 @@ NAPI_MODULE_INIT() {
     EXPORT("glGetQueryParameter", Gl_getQueryParameter);
     EXPORT("glGetQueryObjectui64v", Gl_getQueryObjectui64v);
     EXPORT("glQueryCounter", Gl_queryCounter);
+    EXPORT("glVertexAttrib1fv", Gl_vertexAttrib1fv);
+    EXPORT("glVertexAttrib2fv", Gl_vertexAttrib2fv);
+    EXPORT("glVertexAttrib3fv", Gl_vertexAttrib3fv);
+    EXPORT("glVertexAttrib4fv", Gl_vertexAttrib4fv);
+    EXPORT("glCopyTexImage2D", Gl_copyTexImage2D);
+    EXPORT("glCopyTexSubImage2D", Gl_copyTexSubImage2D);
+    EXPORT("glVertexAttribIPointer", Gl_vertexAttribIPointer);
+    EXPORT("glVertexAttribI4i", Gl_vertexAttribI4i);
+    EXPORT("glVertexAttribI4iv", Gl_vertexAttribI4iv);
+    EXPORT("glVertexAttribI4ui", Gl_vertexAttribI4ui);
+    EXPORT("glVertexAttribI4uiv", Gl_vertexAttribI4uiv);
+    EXPORT("glClearBufferfv", Gl_clearBufferfv);
+    EXPORT("glClearBufferiv", Gl_clearBufferiv);
+    EXPORT("glClearBufferuiv", Gl_clearBufferuiv);
+    EXPORT("glClearBufferfi", Gl_clearBufferfi);
+    EXPORT("glUniformMatrix2x3fv", Gl_uniformMatrix2x3fv);
+    EXPORT("glUniformMatrix2x4fv", Gl_uniformMatrix2x4fv);
+    EXPORT("glUniformMatrix3x2fv", Gl_uniformMatrix3x2fv);
+    EXPORT("glUniformMatrix3x4fv", Gl_uniformMatrix3x4fv);
+    EXPORT("glUniformMatrix4x2fv", Gl_uniformMatrix4x2fv);
+    EXPORT("glUniformMatrix4x3fv", Gl_uniformMatrix4x3fv);
+    EXPORT("glGetUniformBlockIndex", Gl_getUniformBlockIndex);
+    EXPORT("glUniformBlockBinding", Gl_uniformBlockBinding);
+    EXPORT("glBindBufferBase", Gl_bindBufferBase);
+    EXPORT("glBindBufferRange", Gl_bindBufferRange);
+    EXPORT("glCreateSampler", Gl_createSampler);
+    EXPORT("glDeleteSampler", Gl_deleteSampler);
+    EXPORT("glIsSampler", Gl_isSampler);
+    EXPORT("glBindSampler", Gl_bindSampler);
+    EXPORT("glSamplerParameteri", Gl_samplerParameteri);
+    EXPORT("glSamplerParameterf", Gl_samplerParameterf);
+    EXPORT("glCopyBufferSubData", Gl_copyBufferSubData);
+    EXPORT("glInvalidateFramebuffer", Gl_invalidateFramebuffer);
+    EXPORT("glInvalidateSubFramebuffer", Gl_invalidateSubFramebuffer);
+    EXPORT("glDrawRangeElements", Gl_drawRangeElements);
+    EXPORT("glCreateTransformFeedback", Gl_createTransformFeedback);
+    EXPORT("glDeleteTransformFeedback", Gl_deleteTransformFeedback);
+    EXPORT("glIsTransformFeedback", Gl_isTransformFeedback);
+    EXPORT("glBindTransformFeedback", Gl_bindTransformFeedback);
+    EXPORT("glTransformFeedbackVaryings", Gl_transformFeedbackVaryings);
+    EXPORT("glBeginTransformFeedback", Gl_beginTransformFeedback);
+    EXPORT("glEndTransformFeedback", Gl_endTransformFeedback);
+    EXPORT("glPauseTransformFeedback", Gl_pauseTransformFeedback);
+    EXPORT("glResumeTransformFeedback", Gl_resumeTransformFeedback);
     EXPORT("glGetFeatures", GlFeatures);
 #undef EXPORT
     return exports;

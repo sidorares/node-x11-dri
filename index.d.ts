@@ -117,6 +117,50 @@ export interface GlFeatures {
      */
     timestampQuery: boolean;
     /**
+     * `vertexAttribIPointer`, `vertexAttribI4i`, `vertexAttribI4iv`,
+     * `vertexAttribI4ui`, `vertexAttribI4uiv`: attributes a shader declares
+     * `int`/`uint`. ES 3.0, desktop 3.0 (EXT_gpu_shader4 on the legacy
+     * profile).
+     */
+    integerAttributes: boolean;
+    /** `clearBufferfv`, `clearBufferiv`, `clearBufferuiv`, `clearBufferfi`. ES 3.0, desktop 3.0. */
+    clearBuffer: boolean;
+    /** `uniformMatrix2x3fv` and the other five non-square setters. ES 3.0, desktop 2.1. */
+    nonSquareMatrices: boolean;
+    /**
+     * `getUniformBlockIndex`, `uniformBlockBinding`, `bindBufferBase`,
+     * `bindBufferRange`. ES 3.0, desktop 3.1 (ARB_uniform_buffer_object).
+     */
+    uniformBuffer: boolean;
+    /**
+     * `createSampler`, `deleteSampler`, `isSampler`, `bindSampler`,
+     * `samplerParameteri`, `samplerParameterf`. ES 3.0, desktop 3.3
+     * (ARB_sampler_objects).
+     */
+    samplerObjects: boolean;
+    /** `copyBufferSubData`. ES 3.0, desktop 3.1 (ARB_copy_buffer). */
+    copyBuffer: boolean;
+    /**
+     * Whether `invalidateFramebuffer`/`invalidateSubFramebuffer` reach the
+     * driver. ES 3.0, desktop 4.3 — so not on macOS. Where this is false the
+     * two calls do nothing, which honours a hint; they never throw for it.
+     */
+    invalidateFramebuffer: boolean;
+    /**
+     * Whether `drawRangeElements` reaches the driver's own entry point (ES
+     * 3.0, desktop 1.2). Where this is false it draws with `drawElements`.
+     */
+    drawRangeElements: boolean;
+    /**
+     * `createTransformFeedback`, `deleteTransformFeedback`,
+     * `isTransformFeedback`, `bindTransformFeedback`,
+     * `transformFeedbackVaryings`, `beginTransformFeedback`,
+     * `endTransformFeedback`, `pauseTransformFeedback`,
+     * `resumeTransformFeedback`, and the indexed `bindBufferBase`/
+     * `bindBufferRange` the output buffers bind with. ES 3.0, desktop 4.0.
+     */
+    transformFeedback: boolean;
+    /**
      * `gl.importDmabuf` — whether this driver has
      * `EGL_EXT_image_dma_buf_import` and the entry points that go with it.
      * Unlike the rest of this interface it is a property of the EGL display
@@ -1043,6 +1087,38 @@ export interface GLConstants {
      * so it has no other name — and elsewhere the answer is `false`.
      */
     readonly GPU_DISJOINT_EXT: GLenum;
+
+    // ---- the rest of WebGL 2 ----
+    readonly COLOR: GLenum;
+    readonly DEPTH: GLenum;
+    readonly STENCIL: GLenum;
+    readonly VERTEX_ATTRIB_ARRAY_INTEGER: GLenum;
+    readonly UNIFORM_BUFFER: GLenum;
+    readonly UNIFORM_BUFFER_BINDING: GLenum;
+    readonly UNIFORM_BUFFER_START: GLenum;
+    readonly UNIFORM_BUFFER_SIZE: GLenum;
+    readonly MAX_UNIFORM_BUFFER_BINDINGS: GLenum;
+    readonly MAX_UNIFORM_BLOCK_SIZE: GLenum;
+    readonly UNIFORM_BUFFER_OFFSET_ALIGNMENT: GLenum;
+    readonly ACTIVE_UNIFORM_BLOCKS: GLenum;
+    /** 0xFFFFFFFF: what `getUniformBlockIndex` answers for a block the program lacks. */
+    readonly INVALID_INDEX: number;
+    readonly SAMPLER_BINDING: GLenum;
+    readonly COPY_READ_BUFFER: GLenum;
+    readonly COPY_WRITE_BUFFER: GLenum;
+    readonly TRANSFORM_FEEDBACK: GLenum;
+    readonly TRANSFORM_FEEDBACK_BINDING: GLenum;
+    readonly TRANSFORM_FEEDBACK_BUFFER: GLenum;
+    readonly TRANSFORM_FEEDBACK_BUFFER_BINDING: GLenum;
+    readonly TRANSFORM_FEEDBACK_BUFFER_START: GLenum;
+    readonly TRANSFORM_FEEDBACK_BUFFER_SIZE: GLenum;
+    readonly TRANSFORM_FEEDBACK_ACTIVE: GLenum;
+    readonly TRANSFORM_FEEDBACK_PAUSED: GLenum;
+    readonly TRANSFORM_FEEDBACK_VARYINGS: GLenum;
+    readonly TRANSFORM_FEEDBACK_PRIMITIVES_WRITTEN: GLenum;
+    readonly INTERLEAVED_ATTRIBS: GLenum;
+    readonly SEPARATE_ATTRIBS: GLenum;
+    readonly RASTERIZER_DISCARD: GLenum;
 }
 
 /**
@@ -1115,6 +1191,10 @@ export interface GLContext extends GLConstants {
     vertexAttrib2f(index: GLuint, x: number, y: number): void;
     vertexAttrib3f(index: GLuint, x: number, y: number, z: number): void;
     vertexAttrib4f(index: GLuint, x: number, y: number, z: number, w: number): void;
+    vertexAttrib1fv(index: GLuint, values: Float32Array | readonly number[]): void;
+    vertexAttrib2fv(index: GLuint, values: Float32Array | readonly number[]): void;
+    vertexAttrib3fv(index: GLuint, values: Float32Array | readonly number[]): void;
+    vertexAttrib4fv(index: GLuint, values: Float32Array | readonly number[]): void;
 
     // ---- draws ----
     drawArrays(mode: GLenum, first: GLint, count: GLsizei): void;
@@ -1388,6 +1468,96 @@ export interface GLContext extends GLConstants {
     getQueryObjectui64v(query: GLuint, pname: GLenum): bigint;
     /** The GPU clock's reading when the command stream reaches this point: `target` is `TIMESTAMP`. */
     queryCounter(query: GLuint, target: GLenum): void;
+
+    // ---- copies from the read framebuffer into a texture (core) ----
+    copyTexImage2D(target: GLenum, level: GLint, internalformat: GLenum,
+        x: GLint, y: GLint, width: GLsizei, height: GLsizei, border: GLint): void;
+    copyTexSubImage2D(target: GLenum, level: GLint, xoffset: GLint, yoffset: GLint,
+        x: GLint, y: GLint, width: GLsizei, height: GLsizei): void;
+
+    // ---- optional: integer attributes (features.integerAttributes) ----
+    /**
+     * An attribute the shader declares `int`/`uint` (or `ivecN`/`uvecN`),
+     * read from the bound `ARRAY_BUFFER` without conversion. `type` is one of
+     * the integer types; `offset` is a byte offset into the buffer, as for
+     * `vertexAttribPointer`.
+     */
+    vertexAttribIPointer(index: GLuint, size: GLint, type: GLenum,
+        stride: GLsizei, offset: GLintptr): void;
+    vertexAttribI4i(index: GLuint, x: GLint, y: GLint, z: GLint, w: GLint): void;
+    vertexAttribI4iv(index: GLuint, values: Int32Array | readonly number[]): void;
+    vertexAttribI4ui(index: GLuint, x: GLuint, y: GLuint, z: GLuint, w: GLuint): void;
+    vertexAttribI4uiv(index: GLuint, values: Uint32Array | readonly number[]): void;
+
+    // ---- optional: per-buffer clears (features.clearBuffer) ----
+    /** `COLOR` (4 values, for `drawbuffer` n) or `DEPTH` (1 value, `drawbuffer` 0). */
+    clearBufferfv(buffer: GLenum, drawbuffer: GLint,
+        values: Float32Array | readonly number[], srcOffset?: number): void;
+    /** `COLOR` of an integer attachment (4 values) or `STENCIL` (1 value). */
+    clearBufferiv(buffer: GLenum, drawbuffer: GLint,
+        values: Int32Array | readonly number[], srcOffset?: number): void;
+    clearBufferuiv(buffer: GLenum, drawbuffer: GLint,
+        values: Uint32Array | readonly number[], srcOffset?: number): void;
+    /** `DEPTH_STENCIL`, drawbuffer 0. */
+    clearBufferfi(buffer: GLenum, drawbuffer: GLint, depth: number, stencil: GLint): void;
+
+    // ---- optional: non-square matrices (features.nonSquareMatrices) ----
+    uniformMatrix2x3fv(location: GLint, transpose: boolean, value: Float32Array): void;
+    uniformMatrix2x4fv(location: GLint, transpose: boolean, value: Float32Array): void;
+    uniformMatrix3x2fv(location: GLint, transpose: boolean, value: Float32Array): void;
+    uniformMatrix3x4fv(location: GLint, transpose: boolean, value: Float32Array): void;
+    uniformMatrix4x2fv(location: GLint, transpose: boolean, value: Float32Array): void;
+    uniformMatrix4x3fv(location: GLint, transpose: boolean, value: Float32Array): void;
+
+    // ---- optional: uniform buffers (features.uniformBuffer) ----
+    /** `INVALID_INDEX` when the program has no such block. */
+    getUniformBlockIndex(program: GLuint, name: string): GLuint;
+    uniformBlockBinding(program: GLuint, blockIndex: GLuint, binding: GLuint): void;
+    /** `UNIFORM_BUFFER` or `TRANSFORM_FEEDBACK_BUFFER`, at binding point `index`. */
+    bindBufferBase(target: GLenum, index: GLuint, buffer: GLuint): void;
+    bindBufferRange(target: GLenum, index: GLuint, buffer: GLuint,
+        offset: GLintptr, size: GLsizei): void;
+
+    // ---- optional: sampler objects (features.samplerObjects) ----
+    createSampler(): GLuint;
+    deleteSampler(sampler: GLuint): void;
+    isSampler(sampler: GLuint): boolean;
+    /** `unit` is the unit's number, not `TEXTURE0 + n`; 0 unbinds. */
+    bindSampler(unit: GLuint, sampler: GLuint): void;
+    samplerParameteri(sampler: GLuint, pname: GLenum, param: GLint): void;
+    samplerParameterf(sampler: GLuint, pname: GLenum, param: number): void;
+
+    // ---- optional: buffer copies (features.copyBuffer) ----
+    copyBufferSubData(readTarget: GLenum, writeTarget: GLenum,
+        readOffset: GLintptr, writeOffset: GLintptr, size: GLsizei): void;
+
+    // ---- invalidation hints (features.invalidateFramebuffer) ----
+    /** Does nothing where the driver has no entry point (macOS). */
+    invalidateFramebuffer(target: GLenum,
+        attachments: readonly GLenum[] | Uint32Array | Int32Array): void;
+    invalidateSubFramebuffer(target: GLenum,
+        attachments: readonly GLenum[] | Uint32Array | Int32Array,
+        x: GLint, y: GLint, width: GLsizei, height: GLsizei): void;
+
+    // ---- ranged draws (features.drawRangeElements) ----
+    /** Draws with `drawElements` where the driver has no entry point. */
+    drawRangeElements(mode: GLenum, start: GLuint, end: GLuint, count: GLsizei,
+        type: GLenum, offset: GLintptr): void;
+
+    // ---- optional: transform feedback (features.transformFeedback) ----
+    createTransformFeedback(): GLuint;
+    deleteTransformFeedback(tf: GLuint): void;
+    isTransformFeedback(tf: GLuint): boolean;
+    /** `target` is `TRANSFORM_FEEDBACK`; 0 restores the default object. */
+    bindTransformFeedback(target: GLenum, tf: GLuint): void;
+    /** Takes effect at the next `linkProgram`. */
+    transformFeedbackVaryings(program: GLuint, varyings: readonly string[],
+        bufferMode: GLenum): void;
+    /** `POINTS`, `LINES` or `TRIANGLES`. */
+    beginTransformFeedback(primitiveMode: GLenum): void;
+    endTransformFeedback(): void;
+    pauseTransformFeedback(): void;
+    resumeTransformFeedback(): void;
 }
 
 /** DRM fourcc buffer formats. Must match the depth of the window being fed. */
