@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/sidorares/node-x11-dri/compare/v0.9.1...v0.10.0) (2026-12-15)
+
+
+### Features
+
+* the WebGL 2 entry points a page needs — vertexAttribIPointer, clearBuffer*, samplers, uniform blocks, transform feedback and the rest ([#37](https://github.com/sidorares/node-x11-dri/issues/37)) ([4e11691](https://github.com/sidorares/node-x11-dri/commit/4e11691d52dc1306822a4af2d05169e3cda6095d))
+
 ## [0.9.1](https://github.com/sidorares/node-x11-dri/compare/v0.9.0...v0.9.1) (2026-09-28)
 
 
