@@ -33,7 +33,7 @@
     "darwin"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19"
   },
   "types": "index.d.ts",
   "files": [

@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
-        node-version: [18, 22, 26]
+        node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm]
-    container: node:18-bullseye
+    container: node:22-bullseye
     steps:
       - uses: actions/checkout@v7
       - run: npm install --build-from-source
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 18
+          node-version: 22
       - run: npm install --build-from-source
       - name: Package the binaries as prebuilds (native arm64 + cross x64)
         run: |
@@ -122,3 +122,21 @@ jobs:
           name: prebuild-darwin
           path: prebuilds/
           if-no-files-found: error
+
+  # The oldest Node `engines` admits, held to less than the tests: the prebuild,
+  # built on Node 22, loads there and probes.
+  smoke:
+    name: smoke (20)
+    needs: prebuild-linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: prebuild-linux-x64
+          path: prebuilds/
+      - run: npm install
+      - run: node -e "require('./prebuilds/linux-x64/x11dri.node'); require('./index.js').probe()"
