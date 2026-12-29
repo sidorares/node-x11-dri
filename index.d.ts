@@ -448,6 +448,13 @@ export declare class Gpu {
     readonly eglVersion: string;
     /** The ES version EGL was asked for and granted: 2 or 3. */
     readonly contextVersion: 2 | 3;
+    /**
+     * Whether the context was granted robust buffer access: a draw past the
+     * end of a buffer then reads that buffer or zeros, and never memory that
+     * is another's. It is asked for wherever EGL offers it. Where this is
+     * `false`, bounding a draw is the caller's.
+     */
+    readonly robustAccess: boolean;
 
     /**
      * Depth bits on the chosen config, which can exceed `GpuOptions.depthSize`

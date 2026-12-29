@@ -1499,6 +1499,7 @@ report('GL ES 3.0 context selection', () => {
         assert.strictEqual(e, gl.NO_ERROR, `${what}: GL error 0x${e.toString(16)}`);
     };
 
+    assert.strictEqual(typeof gpu.robustAccess, 'boolean', 'says whether it was granted');
     assert.ok([2, 3].includes(gpu.contextVersion),
         `auto picked an ES version: ${gpu.contextVersion}`);
     assert.ok(gpu.glVersion.major >= gpu.contextVersion,

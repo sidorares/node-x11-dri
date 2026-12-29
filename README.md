@@ -229,6 +229,22 @@ honour, and it is what gates the optional entry points above.
 `gpu.glVersion` needs a current context to exist, so like `features` it
 appears on `makeCurrent` rather than in the constructor.
 
+### Robust buffer access
+
+GL leaves a draw past the end of a buffer undefined, and some drivers answer
+it with whatever memory is there. So `Gpu` asks EGL for a context with robust
+buffer access wherever the display offers one, and `gpu.robustAccess` says
+whether it was granted:
+
+```js
+if (!gpu.robustAccess) {
+  // bounding each draw is up to you, before running GL you did not write
+}
+```
+
+A display that does not offer it, or refuses it, gives the context it always
+gave. `apple.Context` has no such property: CGL has nothing to ask for.
+
 ### Depth and stencil bits
 
 `depthSize` and `stencilSize` are part of the **EGL config query**, not of the
