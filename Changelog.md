@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/sidorares/node-x11-dri/compare/v0.10.0...v0.11.0) (2026-12-29)
+
+
+### Features
+
+* ask EGL for robust buffer access, and say whether it was granted ([#41](https://github.com/sidorares/node-x11-dri/issues/41)) ([6b71082](https://github.com/sidorares/node-x11-dri/commit/6b710823a7379f2ad748a51c590e95debd349c35))
+
+
+### Bug Fixes
+
+* require Node 20.19, and build the prebuilds on Node 22 ([#39](https://github.com/sidorares/node-x11-dri/issues/39)) ([eb53e88](https://github.com/sidorares/node-x11-dri/commit/eb53e8876b1968fefbd2e0d741d14e8c22db7f55))
+
 ## [0.10.0](https://github.com/sidorares/node-x11-dri/compare/v0.9.1...v0.10.0) (2026-12-15)
 
 
