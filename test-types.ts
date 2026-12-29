@@ -67,6 +67,7 @@ gpu.makeCurrent(surface);
 const gl: GLContext = gpu.gl;
 const eglVendor: string = gpu.eglVendor;
 const contextVersion: 2 | 3 = gpu.contextVersion;
+const robustAccess: boolean = gpu.robustAccess;
 
 // what the chosen config carries, which the request is only a floor for —
 // known from the constructor, unlike glVersion
@@ -358,7 +359,7 @@ gpu.destroy();
 
 // Keep every binding used, so noUnusedLocals stays available as a real check.
 export {
-    usable, why, nodes, copy, eglVendor, contextVersion, major, compiled, log,
+    usable, why, nodes, copy, eglVendor, contextVersion, robustAccess, major, compiled, log,
     viewport, maxTexture, dithering, extensions, live, notANumber, bits,
     alsoGl, modifierLinear, constantsOnly, nope, gl, out, info, value, precision,
     appledriWhy, cid, hz, actxGl, frameNs, firstByte

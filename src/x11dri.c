@@ -214,7 +214,6 @@ typedef unsigned int EGLenum;
 typedef intptr_t EGLAttrib;
 
 #define EGL_FALSE                 0
-#define EGL_TRUE                  1
 #define EGL_NONE                  0x3038
 #define EGL_SUCCESS               0x3000
 #define EGL_ALPHA_SIZE            0x3021
@@ -231,6 +230,12 @@ typedef intptr_t EGLAttrib;
 #define EGL_OPENGL_ES3_BIT        0x0040 // EGL 1.5; EGL_OPENGL_ES3_BIT_KHR before
 #define EGL_OPENGL_ES_API         0x30A0
 #define EGL_CONTEXT_CLIENT_VERSION 0x3098
+// Robust buffer access: a draw or a fetch past the end of a buffer reads that
+// buffer or zeros, never another's memory. The attribute has one number in
+// EGL_EXT_create_context_robustness and another in EGL 1.5 itself.
+#define EGL_CONTEXT_OPENGL_ROBUST_ACCESS     0x31B2
+#define EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT 0x30BF
+#define EGL_TRUE                  1
 #define EGL_VENDOR                0x3053
 #define EGL_VERSION               0x3054
 #define EGL_PLATFORM_GBM_KHR      0x31D7
@@ -1441,6 +1446,7 @@ typedef struct {
     EGLContext ctx;
     uint32_t format;   // GBM_FORMAT_* fourcc
     int es_version;    // the ES version EGL actually gave us: 2 or 3
+    int robust;        // whether that context was granted robust access
     int depth_bits;    // what the chosen config carries, which the request
     int stencil_bits;  //   is only a floor for
     int destroyed;
@@ -1570,6 +1576,15 @@ static napi_value CreateGpu(napi_env env, napi_callback_info info) {
     // is glGetString(GL_VERSION), which is what gpu.glVersion reports and
     // what gates the optional entry points.
     EGLint want_alpha = (g->format == GBM_FORMAT_ARGB8888) ? 8 : 0;
+
+    // Robust access is asked for wherever the display offers it, and a
+    // context refused with it is asked for again without, as it always was.
+    EGLint robust_attr = 0;
+    if (has_gl_ext(egl.QueryString(g->dpy, EGL_EXTENSIONS),
+                  "EGL_EXT_create_context_robustness"))
+        robust_attr = EGL_CONTEXT_OPENGL_ROBUST_ACCESS_EXT;
+    else if (maj > 1 || (maj == 1 && min >= 5))
+        robust_attr = EGL_CONTEXT_OPENGL_ROBUST_ACCESS;
     for (int es = (want_es ? want_es : 3); es >= 2; es--) {
         const EGLint attribs[] = {
             EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
@@ -1595,8 +1610,18 @@ static napi_value CreateGpu(napi_env env, napi_callback_info info) {
                     break;
                 }
             }
-            const EGLint ctx_attribs[] = { EGL_CONTEXT_CLIENT_VERSION, es, EGL_NONE };
-            g->ctx = egl.CreateContext(g->dpy, g->cfg, NULL, ctx_attribs);
+            if (robust_attr) {
+                const EGLint robust_attribs[] = {
+                    EGL_CONTEXT_CLIENT_VERSION, es, robust_attr, EGL_TRUE, EGL_NONE
+                };
+                g->ctx = egl.CreateContext(g->dpy, g->cfg, NULL, robust_attribs);
+                // EGL may not grant the context and leave the attribute out
+                g->robust = g->ctx != NULL;
+            }
+            if (!g->ctx) {
+                const EGLint ctx_attribs[] = { EGL_CONTEXT_CLIENT_VERSION, es, EGL_NONE };
+                g->ctx = egl.CreateContext(g->dpy, g->cfg, NULL, ctx_attribs);
+            }
             if (g->ctx) {
                 g->es_version = es;
                 // The request was a floor: EGL is free to hand back a config
@@ -1632,7 +1657,8 @@ static napi_value CreateGpu(napi_env env, napi_callback_info info) {
     return ext;
 }
 
-// gpuInfo(gpu) -> { eglVendor, eglVersion, contextVersion, depthSize, stencilSize }
+// gpuInfo(gpu) -> { eglVendor, eglVersion, contextVersion, robustAccess,
+//                   depthSize, stencilSize }
 static napi_value GpuInfo(napi_env env, napi_callback_info info) {
     GET_ARGS(env, info, 1);
     Gpu *g;
@@ -1642,6 +1668,7 @@ static napi_value GpuInfo(napi_env env, napi_callback_info info) {
     obj_set(env, obj, "eglVendor", mk_str(env, egl.QueryString(g->dpy, EGL_VENDOR)));
     obj_set(env, obj, "eglVersion", mk_str(env, egl.QueryString(g->dpy, EGL_VERSION)));
     obj_set(env, obj, "contextVersion", mk_i32(env, g->es_version));
+    obj_set(env, obj, "robustAccess", mk_bool(env, g->robust));
     obj_set(env, obj, "depthSize", mk_i32(env, g->depth_bits));
     obj_set(env, obj, "stencilSize", mk_i32(env, g->stencil_bits));
     return obj;
